@@ -1,0 +1,5 @@
+name,email,exclude
+Alice,alice@example.com,
+Bob,bob@example.com,
+Carol,carol@example.com,
+Dave,dave@example.com,Alice

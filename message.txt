@@ -1,5 +1,8 @@
-Hello, ${PERSON_BUYING_GIFT}!
+Subject: Your Secret Santa gift ($event_name)
 
-You have to buy a gift to ${PERSON_RECEIVING_GIFT}.
+Hi $giver,
+
+You are giving a gift to $receiver for $event_name on $date.
+Your budget is $budget.
 
 Good luck!
