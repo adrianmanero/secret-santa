@@ -53,7 +53,9 @@ App passwords) and use that as the password in `SECRET_SANTA_SMTP_PASSWORD`.
 ### `players.csv`
 
 Header `name,email,exclude`. `exclude` is optional: names this player must NOT
-give to, separated by `;`.
+give to, separated by `;`. The file is read as UTF-8 (a BOM saved by Excel or
+Numbers is fine) and the delimiter is auto-detected as `,` or `;` (Excel in
+some locales saves `;`).
 
 ```csv
 name,email,exclude
@@ -67,6 +69,9 @@ Dave,dave@example.com,Alice
 First line `Subject: ...`, a blank line, then the body. Placeholders use
 `string.Template` syntax: `$giver`, `$receiver`, plus every key in the
 `[event]` section of the config (e.g. `$budget`, `$date`, `$event_name`).
+To write a literal `$` in the template, escape it as `$$` (e.g. `$$50` renders
+as `$50`). An unknown placeholder or a malformed `$` sequence is a clear error
+before anything is sent.
 
 ### `config.ini`
 
@@ -96,16 +101,26 @@ file.
 | `--template FILE` | Email template (default: `message.txt` next to the script) |
 | `--config FILE` | Config file (default: `config.ini` next to the script) |
 | `--seed N` | Random seed for reproducible assignments (tests only) |
-| `--preview` | Print one sample email with fake names and exit |
+| `--preview` | Print one sample email with fake names and exit (no players.csv needed) |
 | `--send` | Actually send the emails (default is a dry run) |
 | `--save-assignments` | Also write `assignments-YYYYMMDD-HHMMSS.json` |
-| `--resend NAME --assignments FILE` | Resend one player's email from a saved assignments file |
+| `--resend NAME [NAME ...] --assignments FILE` | Resend one or more players' emails from a saved assignments file (no players.csv needed) |
+
+## Output files
+
+For the draw path (`--send` or the default dry run), `outbox/` and
+`assignments-YYYYMMDD-HHMMSS.json` are written **next to the players file in
+use** (`--players`), not next to the script. `--send` always writes the
+assignments file before connecting; if a send fails halfway, the sent count,
+the assignments file path and a `--resend` hint are printed to stderr.
+`--resend` does not write any files.
 
 ## Assignments file
 
-`--save-assignments` writes a JSON file with the giver→receiver mapping and
-player emails. **Do not open it** — it reveals every pair. It exists only so
-the organiser can resend a lost email with `--resend`.
+`--save-assignments` (and `--send`, which always writes one) writes a JSON
+file with the giver→receiver mapping and player emails. **Do not open it** —
+it reveals every pair. It exists only so the organiser can resend a lost
+email with `--resend`.
 
 ## Tests
 
