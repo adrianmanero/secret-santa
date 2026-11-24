@@ -206,6 +206,8 @@ def render_email(subject, template, giver, receiver, event, sender_name, user, g
             f"Unknown placeholder '${missing}' in template; "
             f"available: giver, receiver, {', '.join(sorted(event)) or '(none)'}"
         )
+    except ValueError as e:
+        raise SecretSantaError(f"Invalid placeholder in template: {e}")
     msg = EmailMessage()
     msg["From"] = f"{sender_name} <{user}>"
     msg["To"] = giver_email
@@ -221,7 +223,15 @@ def get_password() -> str:
     password = os.environ.get("SECRET_SANTA_SMTP_PASSWORD")
     if password:
         return password
-    return getpass.getpass("SMTP password: ")
+    try:
+        password = getpass.getpass("SMTP password: ")
+    except EOFError:
+        raise SecretSantaError(
+            "Could not read password from tty; set SECRET_SANTA_SMTP_PASSWORD or run in a terminal"
+        )
+    if not password:
+        raise SecretSantaError("Empty password; set SECRET_SANTA_SMTP_PASSWORD or enter a password")
+    return password
 
 
 def connect_smtp(smtp_cfg: dict, password: str):
@@ -304,8 +314,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Actually send the emails (default is a dry run)")
     parser.add_argument("--save-assignments", action="store_true",
                         help="Also write assignments-YYYYMMDD-HHMMSS.json (for the organiser)")
-    parser.add_argument("--resend", metavar="NAME", default=None,
-                        help="Resend the email of one player from a saved assignments file")
+    parser.add_argument("--resend", metavar="NAME", nargs="+", default=None,
+                        help="Resend the emails of one or more players from a saved assignments file")
     parser.add_argument("--assignments", type=Path, default=None,
                         help="Assignments file used with --resend")
     return parser
@@ -321,14 +331,15 @@ def main(argv=None) -> int:
     except OSError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("Error: interrupted", file=sys.stderr)
+        return 130
 
 
 def run(args) -> int:
     config = load_config(args.config)
     smtp_cfg = config["smtp"]
     event = config["event"]
-    players = load_players(args.players)
-    validate_players(players)
     subject, template = load_template(args.template)
 
     # Preview mode: print one sample email with fake names and exit.
@@ -338,38 +349,47 @@ def run(args) -> int:
         print(msg.as_string())
         return 0
 
-    # Resend mode: load saved assignments and resend one email.
+    # Resend mode: load saved assignments and resend one or more emails.
     if args.resend:
         if args.assignments is None:
             raise SecretSantaError("--resend requires --assignments FILE")
         data = load_assignments(args.assignments)
-        wanted = args.resend.strip().lower()
-        giver = None
-        for name in data["players"]:
-            if name.lower() == wanted:
-                giver = name
-                break
-        if giver is None:
-            raise SecretSantaError(f"Player {args.resend!r} not found in assignments file {args.assignments}")
-        receiver = data["assignments"].get(giver)
-        if receiver is None:
-            raise SecretSantaError(f"Player {giver!r} has no assignment in {args.assignments}")
-        if receiver not in data["players"]:
-            raise SecretSantaError(f"Receiver {receiver!r} not found in assignments file {args.assignments}")
-        msg = render_email(subject, template, giver, receiver, event,
-                           smtp_cfg["sender_name"], smtp_cfg["user"], data["players"][giver])
+        wanted = [n.strip().lower() for n in args.resend]
+        resolved = []
+        for w in wanted:
+            giver = None
+            for name in data["players"]:
+                if name.lower() == w:
+                    giver = name
+                    break
+            if giver is None:
+                raise SecretSantaError(f"Player {w!r} not found in assignments file {args.assignments}")
+            resolved.append(giver)
         password = get_password()
         smtp = connect_smtp(smtp_cfg, password)
+        sent = 0
         try:
-            smtp.send_message(msg)
+            for giver in resolved:
+                receiver = data["assignments"].get(giver)
+                if receiver is None:
+                    raise SecretSantaError(f"Player {giver!r} has no assignment in {args.assignments}")
+                if receiver not in data["players"]:
+                    raise SecretSantaError(f"Receiver {receiver!r} not found in assignments file {args.assignments}")
+                msg = render_email(subject, template, giver, receiver, event,
+                                   smtp_cfg["sender_name"], smtp_cfg["user"], data["players"][giver])
+                smtp.send_message(msg)
+                sent += 1
+                print(f"Resent {sent}/{len(resolved)}")
         finally:
             try:
                 smtp.quit()
             except Exception:
                 pass
-        print(f"Resent 1/1")
         return 0
 
+    # Draw path: load and validate players.
+    players = load_players(args.players)
+    validate_players(players)
     assignments = build_assignments(players, seed=args.seed)
     by_name = {p.name.lower(): p for p in players}
 
@@ -381,25 +401,43 @@ def run(args) -> int:
                            smtp_cfg["sender_name"], smtp_cfg["user"], giver.email)
         emails.append((msg, giver_name))
 
+    outbox_dir = args.players.parent / "outbox"
+
     if args.send:
-        password = get_password()
-        smtp = connect_smtp(smtp_cfg, password)
+        # Always write the assignments file before connecting, so a partial
+        # send can be resumed with --resend.
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        assignments_path = args.players.parent / f"assignments-{stamp}.json"
+        save_assignments(assignments, players, assignments_path)
+        sent = 0
         try:
-            for i, (msg, _) in enumerate(emails, start=1):
-                smtp.send_message(msg)
-                print(f"Sent {i}/{len(emails)}")
-        finally:
+            password = get_password()
+            smtp = connect_smtp(smtp_cfg, password)
             try:
-                smtp.quit()
-            except Exception:
-                pass
-    else:
-        write_outbox(emails, SCRIPT_DIR / "outbox")
-        print(f"{len(emails)} emails written to outbox/")
+                for i, (msg, _) in enumerate(emails, start=1):
+                    smtp.send_message(msg)
+                    sent = i
+                    print(f"Sent {i}/{len(emails)}")
+            finally:
+                try:
+                    smtp.quit()
+                except Exception:
+                    pass
+        except Exception as e:
+            print(
+                f"Error: sent {sent}/{len(emails)}; assignments saved to {assignments_path}; "
+                f"use --resend NAME --assignments {assignments_path} to resend the rest ({e})",
+                file=sys.stderr,
+            )
+            return 1
+        return 0
+
+    write_outbox(emails, outbox_dir)
+    print(f"{len(emails)} emails written to outbox/")
 
     if args.save_assignments:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        path = SCRIPT_DIR / f"assignments-{stamp}.json"
+        path = args.players.parent / f"assignments-{stamp}.json"
         save_assignments(assignments, players, path)
 
     return 0

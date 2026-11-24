@@ -365,3 +365,165 @@ class TestOutbox(unittest.TestCase):
             ss.write_outbox([(msg, "A B"), (msg, "A_B")], outbox)
             emls = sorted(p.name for p in outbox.glob("*.eml"))
             self.assertEqual(emls, ["A_B-2.eml", "A_B.eml"])
+
+
+class TestSendFailure(unittest.TestCase):
+    def test_partial_send_writes_assignments_and_hints_resend(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            players_csv = make_players_csv(tmp, [
+                ("Alice", "alice@example.com", ""),
+                ("Bob", "bob@example.com", ""),
+                ("Carol", "carol@example.com", ""),
+            ])
+            config = make_config(tmp)
+            template = make_template(tmp)
+            argv = [
+                "--players", str(players_csv),
+                "--config", str(config),
+                "--template", str(template),
+                "--seed", "1",
+                "--send",
+            ]
+            with mock.patch.dict("os.environ", {"SECRET_SANTA_SMTP_PASSWORD": "secret"}), \
+                 mock.patch("smtplib.SMTP") as smtp_cls:
+                smtp_instance = smtp_cls.return_value
+                smtp_instance.send_message.side_effect = [None, smtplib.SMTPException("boom")]
+                with mock.patch("sys.stderr") as stderr:
+                    rc = ss.main(argv)
+            self.assertEqual(rc, 1)
+            assignments_files = list(tmp_path.glob("assignments-*.json"))
+            self.assertEqual(len(assignments_files), 1)
+            data = json.loads(assignments_files[0].read_text())
+            self.assertEqual(set(data["assignments"]), {"Alice", "Bob", "Carol"})
+            err_text = "".join(c.args[0] for c in stderr.write.call_args_list)
+            self.assertIn("sent 1/3", err_text)
+            self.assertIn(str(assignments_files[0]), err_text)
+            self.assertIn("--resend", err_text)
+
+
+class TestPreviewResendNoPlayers(unittest.TestCase):
+    def test_preview_without_players_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            config = make_config(tmp)
+            template = make_template(tmp)
+            argv = [
+                "--players", str(tmp_path / "nonexistent.csv"),
+                "--config", str(config),
+                "--template", str(template),
+                "--preview",
+            ]
+            with mock.patch("sys.stdout") as stdout:
+                rc = ss.main(argv)
+            self.assertEqual(rc, 0)
+            self.assertIn("Alice", "".join(c.args[0] for c in stdout.write.call_args_list))
+
+    def test_resend_without_players_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            config = make_config(tmp)
+            template = make_template(tmp)
+            assignments_file = tmp_path / "assignments-test.json"
+            assignments_file.write_text(json.dumps({
+                "created": "2026-11-24T10:00:00",
+                "players": {"Alice": "alice@example.com", "Bob": "bob@example.com"},
+                "assignments": {"Alice": "Bob", "Bob": "Alice"},
+            }), encoding="utf-8")
+            argv = [
+                "--players", str(tmp_path / "nonexistent.csv"),
+                "--config", str(config),
+                "--template", str(template),
+                "--resend", "Alice",
+                "--assignments", str(assignments_file),
+            ]
+            with mock.patch.dict("os.environ", {"SECRET_SANTA_SMTP_PASSWORD": "secret"}), \
+                 mock.patch("smtplib.SMTP") as smtp_cls:
+                rc = ss.main(argv)
+            self.assertEqual(rc, 0)
+            self.assertEqual(smtp_cls.return_value.send_message.call_count, 1)
+
+
+class TestGetpassFailures(unittest.TestCase):
+    def test_eof_error_exits_1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            players_csv = make_players_csv(tmp, [
+                ("Alice", "alice@example.com", ""),
+                ("Bob", "bob@example.com", ""),
+                ("Carol", "carol@example.com", ""),
+            ])
+            config = make_config(tmp)
+            template = make_template(tmp)
+            argv = [
+                "--players", str(players_csv),
+                "--config", str(config),
+                "--template", str(template),
+                "--seed", "1",
+                "--send",
+            ]
+            with mock.patch.dict("os.environ", {}, clear=True), \
+                 mock.patch("getpass.getpass", side_effect=EOFError), \
+                 mock.patch("sys.stderr") as stderr:
+                rc = ss.main(argv)
+            self.assertEqual(rc, 1)
+            self.assertIn("password", "".join(c.args[0] for c in stderr.write.call_args_list).lower())
+
+    def test_empty_password_exits_1(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            players_csv = make_players_csv(tmp, [
+                ("Alice", "alice@example.com", ""),
+                ("Bob", "bob@example.com", ""),
+                ("Carol", "carol@example.com", ""),
+            ])
+            config = make_config(tmp)
+            template = make_template(tmp)
+            argv = [
+                "--players", str(players_csv),
+                "--config", str(config),
+                "--template", str(template),
+                "--seed", "1",
+                "--send",
+            ]
+            with mock.patch.dict("os.environ", {}, clear=True), \
+                 mock.patch("getpass.getpass", return_value=""), \
+                 mock.patch("sys.stderr") as stderr:
+                rc = ss.main(argv)
+            self.assertEqual(rc, 1)
+            self.assertIn("Empty password", "".join(c.args[0] for c in stderr.write.call_args_list))
+
+    def test_keyboard_interrupt_exits_130(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            config = make_config(tmp)
+            template = make_template(tmp)
+            argv = [
+                "--players", str(tmp_path / "nonexistent.csv"),
+                "--config", str(config),
+                "--template", str(template),
+                "--preview",
+            ]
+            with mock.patch("sys.stdout"), \
+                 mock.patch("secret_santa.load_template", side_effect=KeyboardInterrupt), \
+                 mock.patch("sys.stderr") as stderr:
+                rc = ss.main(argv)
+            self.assertEqual(rc, 130)
+
+
+class TestInvalidPlaceholder(unittest.TestCase):
+    def test_lone_dollar_sign(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = make_template(tmp, body="Hi $giver, gift for $receiver and $.\n")
+            subject, template = ss.load_template(path)
+            with self.assertRaises(ss.SecretSantaError):
+                ss.render_email(subject, template, "Alice", "Bob",
+                                {"budget": "$50"}, "Secret Santa", "organiser@example.com", "alice@example.com")
+
+    def test_double_dollar_sign_is_literal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = make_template(tmp, body="Cost: $$50 for $giver.\n")
+            subject, template = ss.load_template(path)
+            msg = ss.render_email(subject, template, "Alice", "Bob",
+                                  {"budget": "$50", "event_name": "Party"}, "Secret Santa", "organiser@example.com", "alice@example.com")
+            self.assertIn("$50", msg.get_content())
