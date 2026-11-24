@@ -251,9 +251,15 @@ def safe_filename(name: str) -> str:
 
 def write_outbox(emails, outbox_dir: Path) -> int:
     outbox_dir.mkdir(parents=True, exist_ok=True)
-    for i, (msg, giver_name) in enumerate(emails):
-        path = outbox_dir / f"{safe_filename(giver_name)}.eml"
-        path.write_bytes(msg.as_bytes())
+    for old in outbox_dir.glob("*.eml"):
+        old.unlink()
+    used = {}
+    for msg, giver_name in emails:
+        base = safe_filename(giver_name)
+        count = used.get(base, 0) + 1
+        used[base] = count
+        name = base if count == 1 else f"{base}-{count}"
+        (outbox_dir / f"{name}.eml").write_bytes(msg.as_bytes())
     return len(emails)
 
 

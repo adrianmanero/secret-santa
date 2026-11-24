@@ -341,3 +341,27 @@ class TestConfigInterpolation(unittest.TestCase):
             path = write_file(Path(tmp) / "config.ini", "[smtp]\nuser = me@example.com\n\n[event]\nbudget = 20%\n")
             cfg = ss.load_config(path)
             self.assertEqual(cfg["event"]["budget"], "20%")
+
+
+class TestOutbox(unittest.TestCase):
+    def test_stale_eml_files_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outbox = Path(tmp) / "outbox"
+            outbox.mkdir()
+            (outbox / "old.eml").write_text("stale")
+            (outbox / "keep.txt").write_text("keep")
+            msg = ss.EmailMessage()
+            msg.set_content("hi")
+            ss.write_outbox([(msg, "Alice")], outbox)
+            self.assertFalse((outbox / "old.eml").exists())
+            self.assertTrue((outbox / "keep.txt").exists())
+            self.assertTrue((outbox / "Alice.eml").exists())
+
+    def test_filename_collision_appends_suffix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            outbox = Path(tmp) / "outbox"
+            msg = ss.EmailMessage()
+            msg.set_content("hi")
+            ss.write_outbox([(msg, "A B"), (msg, "A_B")], outbox)
+            emls = sorted(p.name for p in outbox.glob("*.eml"))
+            self.assertEqual(emls, ["A_B-2.eml", "A_B.eml"])
