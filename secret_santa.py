@@ -50,7 +50,7 @@ def load_config(path: Path) -> dict:
     """Load and validate config.ini. Returns {'smtp': {...}, 'event': {...}}."""
     if not path.is_file():
         raise SecretSantaError(f"Config file not found: {path}")
-    parser = configparser.ConfigParser()
+    parser = configparser.ConfigParser(interpolation=None)
     try:
         parser.read(path, encoding="utf-8")
     except Exception as e:
@@ -87,8 +87,15 @@ def load_players(path: Path) -> list:
     if not path.is_file():
         raise SecretSantaError(f"Players file not found: {path}")
     try:
-        with open(path, newline="", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
+        with open(path, newline="", encoding="utf-8-sig") as f:
+            first_line = f.readline()
+            f.seek(0)
+            try:
+                dialect = csv.Sniffer().sniff(first_line, delimiters=",;")
+                delimiter = dialect.delimiter
+            except Exception:
+                delimiter = ","
+            reader = csv.DictReader(f, delimiter=delimiter)
             if reader.fieldnames is None or "name" not in reader.fieldnames or "email" not in reader.fieldnames:
                 raise SecretSantaError(f"Players file {path} must have a header with name and email columns")
             players = []

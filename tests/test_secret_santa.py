@@ -317,3 +317,27 @@ class TestResend(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPlayersCsvLoading(unittest.TestCase):
+    def test_bom_and_semicolon_delimiter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "players.csv"
+            path.write_bytes("\ufeffname;email;exclude\nAlice;alice@example.com;\nBob;bob@example.com;\nCarol;carol@example.com;\n".encode("utf-8"))
+            players = ss.load_players(path)
+            self.assertEqual([p.name for p in players], ["Alice", "Bob", "Carol"])
+
+    def test_bom_comma_delimiter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "players.csv"
+            path.write_bytes("\ufeffname,email,exclude\nAlice,alice@example.com,\nBob,bob@example.com,\nCarol,carol@example.com,\n".encode("utf-8"))
+            players = ss.load_players(path)
+            self.assertEqual([p.name for p in players], ["Alice", "Bob", "Carol"])
+
+
+class TestConfigInterpolation(unittest.TestCase):
+    def test_percent_sign_in_value(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_file(Path(tmp) / "config.ini", "[smtp]\nuser = me@example.com\n\n[event]\nbudget = 20%\n")
+            cfg = ss.load_config(path)
+            self.assertEqual(cfg["event"]["budget"], "20%")
