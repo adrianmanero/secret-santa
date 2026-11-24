@@ -424,9 +424,12 @@ def run(args) -> int:
                 except Exception:
                     pass
         except Exception as e:
+            unsent = sorted(giver for _, giver in emails[sent:])
+            names = " ".join(f'"{n}"' for n in unsent)
             print(
                 f"Error: sent {sent}/{len(emails)}; assignments saved to {assignments_path}; "
-                f"use --resend NAME --assignments {assignments_path} to resend the rest ({e})",
+                f"missing givers: {', '.join(unsent)}; "
+                f"use: python3 secret_santa.py --resend {names} --assignments {assignments_path} ({e})",
                 file=sys.stderr,
             )
             return 1

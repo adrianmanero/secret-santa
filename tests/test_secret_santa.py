@@ -402,6 +402,61 @@ class TestSendFailure(unittest.TestCase):
             self.assertIn("--resend", err_text)
 
 
+class TestSendFailureListsUnsentGivers(unittest.TestCase):
+    def test_unsent_givers_listed_alphabetically(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            players_csv = make_players_csv(tmp, [
+                ("Alice", "alice@example.com", ""),
+                ("Bob", "bob@example.com", ""),
+                ("Carol", "carol@example.com", ""),
+                ("Dave", "dave@example.com", ""),
+                ("Eve", "eve@example.com", ""),
+            ])
+            config = make_config(tmp)
+            template = make_template(tmp)
+            argv = [
+                "--players", str(players_csv),
+                "--config", str(config),
+                "--template", str(template),
+                "--seed", "1",
+                "--send",
+            ]
+            with mock.patch.dict("os.environ", {"SECRET_SANTA_SMTP_PASSWORD": "secret"}), \
+                 mock.patch("smtplib.SMTP") as smtp_cls:
+                smtp_instance = smtp_cls.return_value
+                sent = []
+
+                def fake_send(msg):
+                    if len(sent) == 2:
+                        raise smtplib.SMTPException("boom")
+                    sent.append(msg)
+
+                smtp_instance.send_message.side_effect = fake_send
+                with mock.patch("sys.stderr") as stderr:
+                    rc = ss.main(argv)
+            self.assertEqual(rc, 1)
+            sent_tos = [m["To"] for m in sent]
+            name_by_email = {
+                "alice@example.com": "Alice",
+                "bob@example.com": "Bob",
+                "carol@example.com": "Carol",
+                "dave@example.com": "Dave",
+                "eve@example.com": "Eve",
+            }
+            unsent_names = sorted(n for e, n in name_by_email.items() if e not in sent_tos)
+            self.assertEqual(len(unsent_names), 3)
+            assignments_files = list(tmp_path.glob("assignments-*.json"))
+            self.assertEqual(len(assignments_files), 1)
+            err_text = "".join(c.args[0] for c in stderr.write.call_args_list)
+            self.assertIn("sent 2/5", err_text)
+            positions = [err_text.find(f'"{n}"') for n in unsent_names]
+            self.assertTrue(all(p != -1 for p in positions))
+            self.assertEqual(positions, sorted(positions))
+            self.assertIn("python3 secret_santa.py --resend", err_text)
+            self.assertIn(f"--assignments {assignments_files[0]}", err_text)
+
+
 class TestPreviewResendNoPlayers(unittest.TestCase):
     def test_preview_without_players_file(self):
         with tempfile.TemporaryDirectory() as tmp:
