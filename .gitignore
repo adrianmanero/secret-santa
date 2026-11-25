@@ -3,3 +3,5 @@ players.csv
 outbox/
 assignments*.json
 __pycache__/
+.venv/
+.ruff_cache/
