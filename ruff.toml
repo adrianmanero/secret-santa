@@ -1,0 +1,4 @@
+# Uses the shared config; only tells Ruff that this folder is the project root, so `santa` and `tests`
+# are sorted as local (first-party) imports.
+extend = "/Users/adrianmanero/Documents/ruff.toml"
+src = ["."]
