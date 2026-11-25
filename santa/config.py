@@ -66,3 +66,17 @@ def load_settings(path: Path) -> Settings:
         ),
         event=event,
     )
+
+
+def save_settings(settings: Settings, path: Path) -> None:
+    """Write config.ini. The password is never part of the settings, so it is never written."""
+    parser = configparser.ConfigParser(interpolation=None)
+    parser['smtp'] = {
+        'host': settings.smtp.host,
+        'port': str(settings.smtp.port),
+        'user': settings.smtp.user,
+        'sender_name': settings.smtp.sender_name,
+    }
+    parser['event'] = settings.event
+    with open(path, 'w', encoding='utf-8') as config_file:
+        parser.write(config_file)

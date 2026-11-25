@@ -30,25 +30,40 @@ class Player:
 
 
 def load_players(path: Path) -> list[Player]:
-    """Read a CSV with header name,email[,exclude]; ',' or ';' delimited, BOM allowed."""
+    """Read players.csv (see parse_players for the format)."""
     if not path.is_file():
         raise SecretSantaError(f'Players file not found: {path}')
-
     try:
-        with open(path, newline='', encoding='utf-8-sig') as csv_file:
-            dialect = _sniff_dialect(csv_file.readline())
-            csv_file.seek(0)
-            reader = csv.DictReader(csv_file, dialect=dialect)
-            if not reader.fieldnames or not {'name', 'email'} <= set(reader.fieldnames):
-                raise SecretSantaError(f'Players file {path} must have a header with name and email columns')
-            rows = [_parse_row(path, number, row) for number, row in enumerate(reader, start=2)]
-    except (OSError, UnicodeDecodeError, csv.Error) as error:
+        text = path.read_text(encoding='utf-8-sig')
+    except (OSError, UnicodeDecodeError) as error:
         raise SecretSantaError(f'Could not read players file {path}: {error}') from error
+    return parse_players(text, source=f'Players file {path}')
+
+
+def parse_players(text: str, source: str = 'Players CSV') -> list[Player]:
+    """Parse CSV text with header name,email[,exclude]; ',' or ';' delimited, BOM allowed."""
+    lines = text.lstrip('\ufeff').splitlines()
+    try:
+        reader = csv.DictReader(lines, dialect=_sniff_dialect(lines[0] if lines else ''))
+        if not reader.fieldnames or not {'name', 'email'} <= set(reader.fieldnames):
+            raise SecretSantaError(f'{source} must have a header with name and email columns')
+        rows = [_parse_row(source, number, row) for number, row in enumerate(reader, start=2)]
+    except csv.Error as error:
+        raise SecretSantaError(f'Could not read {source}: {error}') from error
 
     players = [player for player in rows if player is not None]
     if not players:
-        raise SecretSantaError(f'Players file {path} contains no players')
+        raise SecretSantaError(f'{source} contains no players')
     return players
+
+
+def save_players(players: list[Player], path: Path) -> None:
+    """Write players.csv in the format parse_players reads."""
+    with open(path, 'w', newline='', encoding='utf-8') as csv_file:
+        writer = csv.writer(csv_file)
+        writer.writerow(['name', 'email', 'exclude'])
+        for player in players:
+            writer.writerow([player.name, player.email, ';'.join(player.exclude)])
 
 
 def validate_players(players: list[Player]) -> None:
@@ -87,12 +102,12 @@ def _sniff_dialect(first_line: str) -> type[csv.Dialect]:
         return csv.excel
 
 
-def _parse_row(path: Path, number: int, row: dict[str, str | None]) -> Player | None:
+def _parse_row(source: str, number: int, row: dict[str, str | None]) -> Player | None:
     name = (row.get('name') or '').strip()
     email = (row.get('email') or '').strip()
     if not name and not email:
         return None
     if not name or not email:
-        raise SecretSantaError(f'Players file {path}: row {number} is missing a name or email')
+        raise SecretSantaError(f'{source}: row {number} is missing a name or email')
     exclude = tuple(item.strip() for item in (row.get('exclude') or '').split(';') if item.strip())
     return Player(name=name, email=email, exclude=exclude)

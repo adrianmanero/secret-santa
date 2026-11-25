@@ -15,9 +15,13 @@ PASSWORD_ENV_VAR = 'SECRET_SANTA_SMTP_PASSWORD'
 SSL_PORT = 465
 
 
+def get_password_from_env() -> str | None:
+    return os.environ.get(PASSWORD_ENV_VAR) or None
+
+
 def get_password() -> str:
     """Read the SMTP password from the environment, else prompt for it. It is never stored."""
-    password = os.environ.get(PASSWORD_ENV_VAR)
+    password = get_password_from_env()
     if password:
         return password
     try:

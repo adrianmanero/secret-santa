@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import argparse
 import sys
-from email.message import EmailMessage
 from pathlib import Path
 
+from santa import service, web
 from santa.config import Settings, load_settings
-from santa.draw import draw
 from santa.errors import SecretSantaError
 from santa.mailer import get_password, smtp_connection
 from santa.messages import EmailTemplate
-from santa.players import load_players, validate_players
-from santa.storage import OUTBOX_DIR_NAME, load_draw, save_draw, write_outbox
+from santa.players import load_players
+from santa.storage import OUTBOX_DIR_NAME, load_draw
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 EXIT_OK = 0
@@ -53,6 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--seed', type=int, help='random seed for a reproducible draw (tests only)')
 
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--ui', action='store_true', help='open the web UI in the browser to edit and send')
     mode.add_argument('--preview', action='store_true', help='print one sample email with fake names and exit')
     mode.add_argument('--send', action='store_true', help='send the emails (default: dry run into outbox/)')
     mode.add_argument(
@@ -63,10 +63,16 @@ def build_parser() -> argparse.ArgumentParser:
         '--save-assignments', action='store_true', help='dry run: also write assignments-YYYYMMDD-HHMMSS.json'
     )
     parser.add_argument('--assignments', type=Path, help='assignments file used by --resend')
+    parser.add_argument('--no-browser', action='store_true', help='with --ui: print the address instead of opening it')
     return parser
 
 
 def run(args: argparse.Namespace) -> int:
+    if args.ui:
+        files = web.UiFiles(players=args.players, config=args.config, template=args.template)
+        web.serve(files, open_browser=not args.no_browser)
+        return EXIT_OK
+
     settings = load_settings(args.config)
     template = EmailTemplate.load(args.template)
 
@@ -104,50 +110,24 @@ def resend(settings: Settings, template: EmailTemplate, assignments_file: Path, 
 
 def draw_and_deliver(args: argparse.Namespace, settings: Settings, template: EmailTemplate) -> int:
     players = load_players(args.players)
-    validate_players(players)
-    assignments = draw(players, seed=args.seed)
-
-    email_of = {player.name: player.email for player in players}
-    emails = [
-        (giver, template.render(settings, giver, receiver, email_of[giver])) for giver, receiver in assignments.items()
-    ]
-
     output_dir = args.players.parent
-    if args.send:
-        # Saved before connecting, so a send that fails halfway can be finished with --resend.
-        assignments_file = save_draw(assignments, players, output_dir)
-        return send_all(settings, emails, assignments_file)
 
-    write_outbox(emails, output_dir / OUTBOX_DIR_NAME)
-    print(f'{len(emails)} emails written to {OUTBOX_DIR_NAME}/')
-    if args.save_assignments:
-        save_draw(assignments, players, output_dir)
-    return EXIT_OK
+    if not args.send:
+        result = service.dry_run(players, settings, template, output_dir, args.save_assignments, args.seed)
+        print(f'{result.count} emails written to {OUTBOX_DIR_NAME}/')
+        return EXIT_OK
 
-
-def send_all(settings: Settings, emails: list[tuple[str, EmailMessage]], assignments_file: Path) -> int:
-    """Send every email; on failure, say who is still missing one and how to resend it."""
-    sent = 0
     try:
-        with smtp_connection(settings.smtp, get_password()) as connection:
-            for _, message in emails:
-                connection.send_message(message)
-                sent += 1
-                print(f'Sent {sent}/{len(emails)}')
-    except (SecretSantaError, OSError) as error:
-        print(_partial_send_report(emails, sent, assignments_file, error), file=sys.stderr)
+        service.draw_and_send(players, settings, template, output_dir, get_password(), _print_progress, args.seed)
+    except service.PartialSendError as error:
+        print(
+            f'Error: sent {error.sent}/{error.total}; assignments saved to {error.assignments_file}; '
+            f'missing givers: {", ".join(error.missing)}; use: {error.resend_command} ({error.cause})',
+            file=sys.stderr,
+        )
         return EXIT_ERROR
     return EXIT_OK
 
 
-def _partial_send_report(
-    emails: list[tuple[str, EmailMessage]], sent: int, assignments_file: Path, error: Exception
-) -> str:
-    # Sorted, never in send order: the send order is the drawn cycle and would reveal the pairs.
-    missing = sorted(giver for giver, _ in emails[sent:])
-    quoted = ' '.join(f'"{name}"' for name in missing)
-    return (
-        f'Error: sent {sent}/{len(emails)}; assignments saved to {assignments_file}; '
-        f'missing givers: {", ".join(missing)}; '
-        f'use: python3 secret_santa.py --resend {quoted} --assignments {assignments_file} ({error})'
-    )
+def _print_progress(sent: int, total: int) -> None:
+    print(f'Sent {sent}/{total}')
