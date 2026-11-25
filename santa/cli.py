@@ -81,7 +81,12 @@ def run(args: argparse.Namespace) -> int:
 
 def preview(settings: Settings, template: EmailTemplate) -> int:
     """Print a sample email with fake players, so a real pair is never shown."""
-    print(template.render(settings, 'Alice', 'Bob', 'alice@example.com').as_string())
+    message = template.render(settings, 'Alice', 'Bob', 'alice@example.com')
+    # Decoded text, not the transfer encoding (quoted-printable for non-ASCII), so it stays readable.
+    for header in ('From', 'To', 'Subject'):
+        print(f'{header}: {message[header]}')
+    print()
+    print(message.get_content(), end='')
     return EXIT_OK
 
 

@@ -179,3 +179,12 @@ class ResendTest(CliTestCase):
         self.assertEqual(code, 1)
         self.assertIn('Zed', err)
         smtp_class.assert_not_called()
+
+
+class PreviewEncodingTest(CliTestCase):
+    def test_non_ascii_template_is_readable(self):
+        self.template = make_template(self.dir, body='¡Hola, $giver! Regalo para $receiver 🎁\n', subject='Año $date')
+        code, out, _ = self.run_cli('--preview', players=None)
+        self.assertEqual(code, 0)
+        self.assertIn('Subject: Año 2026-12-24', out)
+        self.assertIn('¡Hola, Alice! Regalo para Bob 🎁', out)
