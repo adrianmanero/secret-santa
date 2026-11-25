@@ -122,8 +122,27 @@ file with the giver→receiver mapping and player emails. **Do not open it** —
 it reveals every pair. It exists only so the organiser can resend a lost
 email with `--resend`.
 
-## Tests
+## Project layout
+
+| Path | Contents |
+| ---- | -------- |
+| `secret_santa.py` | Entry point (`python3 secret_santa.py` or `./secret_santa.py`) |
+| `santa/config.py` | `config.ini`: SMTP account and event values |
+| `santa/players.py` | `players.csv`: loading and validation |
+| `santa/draw.py` | The draw (random single cycle with exclusions) |
+| `santa/messages.py` | `message.txt` template and email rendering |
+| `santa/mailer.py` | Password and SMTP delivery |
+| `santa/storage.py` | `outbox/` and the saved assignments files |
+| `santa/cli.py` | Command line options and the preview, resend and draw flows |
+| `tests/` | Unit and end-to-end tests; email delivery is always mocked |
+
+## Development
+
+Standard library only; runs with Python 3.9+.
 
 ```sh
-python3 -m unittest discover -s tests -v
+python3 -m unittest
+uvx ruff check --extend-select I,EXE --fix . && uvx ruff format .
 ```
+
+`ruff.toml` extends the shared config in `~/Documents/ruff.toml`.

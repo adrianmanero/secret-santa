@@ -1,0 +1,68 @@
+"""Settings file (config.ini): SMTP account and event values for the template."""
+
+from __future__ import annotations
+
+import configparser
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from santa.errors import SecretSantaError
+
+DEFAULT_HOST = 'smtp.gmail.com'
+DEFAULT_PORT = 587
+DEFAULT_SENDER_NAME = 'Secret Santa'
+
+
+@dataclass(frozen=True)
+class SmtpSettings:
+    user: str
+    host: str = DEFAULT_HOST
+    port: int = DEFAULT_PORT
+    sender_name: str = DEFAULT_SENDER_NAME
+
+    @property
+    def sender(self) -> str:
+        """Value for the From header."""
+        return f'{self.sender_name} <{self.user}>'
+
+
+@dataclass(frozen=True)
+class Settings:
+    smtp: SmtpSettings
+    event: dict[str, str] = field(default_factory=dict)
+
+
+def load_settings(path: Path) -> Settings:
+    """Read config.ini. Only smtp.user is required; the password is never stored here."""
+    if not path.is_file():
+        raise SecretSantaError(f'Config file not found: {path}')
+
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        parser.read(path, encoding='utf-8')
+    except configparser.Error as error:
+        raise SecretSantaError(f'Could not parse config file {path}: {error}') from error
+
+    if not parser.has_section('smtp'):
+        raise SecretSantaError(f'Config file {path} is missing the [smtp] section')
+    smtp = parser['smtp']
+
+    user = smtp.get('user', '').strip()
+    if not user:
+        raise SecretSantaError(f'Config file {path} is missing smtp.user')
+
+    try:
+        port = int(smtp.get('port', str(DEFAULT_PORT)))
+    except ValueError as error:
+        raise SecretSantaError(f'Config file {path} has an invalid smtp.port') from error
+
+    event = dict(parser['event']) if parser.has_section('event') else {}
+    return Settings(
+        smtp=SmtpSettings(
+            user=user,
+            host=smtp.get('host', '').strip() or DEFAULT_HOST,
+            port=port,
+            sender_name=smtp.get('sender_name', '').strip() or DEFAULT_SENDER_NAME,
+        ),
+        event=event,
+    )
