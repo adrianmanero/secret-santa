@@ -3,4 +3,3 @@ players.csv
 outbox/
 assignments*.json
 __pycache__/
-logs/
