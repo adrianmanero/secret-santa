@@ -15,34 +15,48 @@ SUBJECT_PREFIX = 'subject:'
 
 @dataclass(frozen=True)
 class EmailTemplate:
-    """A 'Subject: ...' line, a blank line and a body, both with $placeholders."""
+    """A 'Subject: ...' line, a blank line and a body, both with $placeholders.
 
-    subject: Template
-    body: Template
+    A placeholder whose value is empty (e.g. `budget =` in config.ini) is optional: every body line
+    that uses it is left out, so a template can say "Your budget is $budget." only when there is one.
+    """
+
+    subject: str
+    body: str
 
     @classmethod
     def load(cls, path: Path) -> EmailTemplate:
         if not path.is_file():
             raise SecretSantaError(f'Template file not found: {path}')
+        return cls.parse(path.read_text(encoding='utf-8'), source=str(path))
 
-        first_line, _, body = path.read_text(encoding='utf-8').partition('\n')
+    @classmethod
+    def parse(cls, text: str, source: str = 'template') -> EmailTemplate:
+        first_line, _, body = text.partition('\n')
         if not first_line.strip().lower().startswith(SUBJECT_PREFIX):
-            raise SecretSantaError(f"Template file {path} must start with a line like 'Subject: ...'")
+            raise SecretSantaError(f"{source} must start with a line like 'Subject: ...'")
 
         subject = first_line.strip()[len(SUBJECT_PREFIX) :].strip()
         if not subject:
-            raise SecretSantaError(f'Template file {path} has an empty Subject line')
+            raise SecretSantaError(f'{source} has an empty Subject line')
         body = body.strip('\n')
         if not body.strip():
-            raise SecretSantaError(f'Template file {path} has no body after the Subject line')
-        return cls(subject=Template(subject), body=Template(body))
+            raise SecretSantaError(f'{source} has no body after the Subject line')
+        return cls(subject=subject, body=body)
+
+    @property
+    def text(self) -> str:
+        """The template as it is stored in the file."""
+        return f'Subject: {self.subject}\n\n{self.body}\n'
 
     def render(self, settings: Settings, giver: str, receiver: str, giver_email: str) -> EmailMessage:
         """Build the email for one giver. Unknown or malformed placeholders raise SecretSantaError."""
         values = {**settings.event, 'giver': giver, 'receiver': receiver}
+        empty = {key for key, value in values.items() if not value.strip()}
+        body = '\n'.join(line for line in self.body.split('\n') if not _placeholders(line) & empty)
         try:
-            subject = self.subject.substitute(values)
-            body = self.body.substitute(values)
+            subject = Template(self.subject).substitute(values)
+            body = Template(body).substitute(values)
         except KeyError as error:
             available = ', '.join(sorted(values))
             raise SecretSantaError(
@@ -54,6 +68,14 @@ class EmailTemplate:
         message = EmailMessage()
         message['From'] = settings.smtp.sender
         message['To'] = giver_email
-        message['Subject'] = subject
+        message['Subject'] = ' '.join(subject.split())
         message.set_content(body)
         return message
+
+
+def _placeholders(line: str) -> set[str]:
+    return {
+        match.group('named') or match.group('braced')
+        for match in Template.pattern.finditer(line)
+        if match.group('named') or match.group('braced')
+    }

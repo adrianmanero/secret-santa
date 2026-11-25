@@ -44,3 +44,28 @@ class EmailTemplateTest(unittest.TestCase):
     def test_empty_body(self):
         with self.assertRaises(SecretSantaError):
             EmailTemplate.load(write_file(self.dir / 'message.txt', 'Subject: Hi\n\n'))
+
+
+class OptionalValuesTest(unittest.TestCase):
+    TEMPLATE = EmailTemplate.parse(
+        'Subject: Gift for $receiver\n\nHi $giver,\nGift for $receiver.\nBudget: $budget.\nDate: ${date}.\nBye\n'
+    )
+
+    def render(self, event: dict[str, str]):
+        return self.TEMPLATE.render(make_settings(event), 'Alice', 'Bob', 'alice@example.com').get_content()
+
+    def test_empty_value_drops_its_lines(self):
+        body = self.render({'budget': '', 'date': '  '})
+        self.assertEqual(body, 'Hi Alice,\nGift for Bob.\nBye\n')
+
+    def test_set_values_are_kept(self):
+        body = self.render({'budget': '30 €', 'date': '24 Dec'})
+        self.assertIn('Budget: 30 €.', body)
+        self.assertIn('Date: 24 Dec.', body)
+
+    def test_missing_key_is_still_an_error(self):
+        with self.assertRaises(SecretSantaError):
+            self.render({'date': '24 Dec'})
+
+    def test_text_round_trip(self):
+        self.assertEqual(EmailTemplate.parse(self.TEMPLATE.text), self.TEMPLATE)
