@@ -1,41 +1,58 @@
 # Secret Santa
 
-A small, safe CLI that draws a random single-cycle Secret Santa assignment over
-your players and emails each player their assignment.
+Draws a random Secret Santa and emails each player who they give a gift to, from a local web page
+or from the terminal. Nobody, not even the organiser, sees the pairs.
 
-- Assignment is a random single cycle (each player gives to the next, last to
-  first), so nobody gets themselves and there are no closed pairs.
-- `exclude` in the CSV lets a player skip a partner/spouse (`;`-separated).
-- The default mode is a **dry run**: emails are written to `outbox/` and no
-  names are printed. `--send` actually sends.
-- The organiser's password is never stored in a file: it is read from the
-  `SECRET_SANTA_SMTP_PASSWORD` environment variable, or prompted for with
-  `getpass`.
+- The draw is a random single cycle (each player gives to the next, the last to the first), so
+  nobody gets themselves and there are no closed pairs.
+- `exclude` lets a player skip someone (e.g. a partner).
+- Any event value left empty (e.g. no budget) removes the message lines that use it.
+- The password is never stored: it comes from `SECRET_SANTA_SMTP_PASSWORD`, the UI's password
+  field, or a terminal prompt.
 
-## Quick start
+## Setup
 
-1. Copy the example files and edit them:
+Standard library only. `uv sync` creates `.venv` with Python 3.12 (see `.python-version`);
+`secret_santa.py` switches to that venv by itself, so `python3 secret_santa.py` and
+`./secret_santa.py` both use it. Without `uv`, any Python 3.9+ works.
+
+```sh
+uv sync
+```
+
+## Web UI
+
+```sh
+python3 secret_santa.py --ui
+```
+
+Opens a local page (only reachable from this computer) to add players or import a CSV, fill in the
+event, edit the message, preview it with fake names, do a test run and send. "Save to files" writes
+`players.csv`, `config.ini` and the message file (never the password). `--no-browser` prints the
+address instead of opening it. Stop it with Ctrl+C.
+
+## Terminal
+
+1. Copy the example files and edit them (or create them from the UI with "Save to files"):
 
    ```sh
    cp config.example.ini config.ini
    cp players.example.csv players.csv
    ```
 
-2. Edit `config.ini` (SMTP user, event values) and `players.csv` (your players).
-
-3. Check the template with a fake sample:
+2. Check the message with a fake sample:
 
    ```sh
    python3 secret_santa.py --preview
    ```
 
-4. Dry run — writes one `.eml` per player to `outbox/`:
+3. Test run: writes one `.eml` per player to `outbox/` and sends nothing:
 
    ```sh
    python3 secret_santa.py
    ```
 
-5. Send for real:
+4. Send for real:
 
    ```sh
    export SECRET_SANTA_SMTP_PASSWORD='your-app-password'
@@ -73,6 +90,11 @@ To write a literal `$` in the template, escape it as `$$` (e.g. `$$50` renders
 as `$50`). An unknown placeholder or a malformed `$` sequence is a clear error
 before anything is sent.
 
+A placeholder whose value is set but empty is optional: every body line that uses it is left out.
+For no budget, write `budget =` in `config.ini` (or tick "No budget" in the UI) and the line
+`Your budget is $budget.` disappears. Removing the key altogether is still an error, so typos are
+caught.
+
 ### `config.ini`
 
 ```ini
@@ -101,6 +123,7 @@ file.
 | `--template FILE` | Email template (default: `message.txt` next to the script) |
 | `--config FILE` | Config file (default: `config.ini` next to the script) |
 | `--seed N` | Random seed for reproducible assignments (tests only) |
+| `--ui` | Open the web UI (`--no-browser` to only print its address) |
 | `--preview` | Print one sample email with fake names and exit (no players.csv needed) |
 | `--send` | Actually send the emails (default is a dry run) |
 | `--save-assignments` | Also write `assignments-YYYYMMDD-HHMMSS.json` |
@@ -133,16 +156,16 @@ email with `--resend`.
 | `santa/messages.py` | `message.txt` template and email rendering |
 | `santa/mailer.py` | Password and SMTP delivery |
 | `santa/storage.py` | `outbox/` and the saved assignments files |
-| `santa/cli.py` | Command line options and the preview, resend and draw flows |
+| `santa/service.py` | Draw, test run and send flows shared by the terminal and the UI |
+| `santa/cli.py` | Command line options |
+| `santa/web.py`, `santa/static/` | Local web UI |
 | `tests/` | Unit and end-to-end tests; email delivery is always mocked |
 
 ## Development
 
-Standard library only; runs with Python 3.9+.
-
 ```sh
-python3 -m unittest
-uvx ruff check --extend-select I,EXE --fix . && uvx ruff format .
+uv run python -m unittest
+uv run ruff check --extend-select I,EXE --fix . && uv run ruff format .
 ```
 
 `ruff.toml` extends the shared config in `~/Documents/ruff.toml`.
