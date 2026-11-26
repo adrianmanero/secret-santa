@@ -93,7 +93,8 @@
 
   <section>
     <h2>Email account</h2>
-    <p class="hint">The account that sends the emails. For Gmail use an app password.</p>
+    <p class="hint">The account that sends the emails. For Gmail use an app password. "Save to files" stores it in
+      config.ini as plain text.</p>
     <div class="grid">
       <label>Email <input id="user" type="email" placeholder="you@gmail.com"></label>
       <label>Sender name <input id="sender_name"></label>
@@ -200,7 +201,7 @@ async function load() {
   for (const field of EVENT_FIELDS) { $(field).value = state.event[field] || ''; delete extraEvent[field]; }
   $('no-budget').checked = 'budget' in state.event && !state.event.budget;
   $('budget').disabled = $('no-budget').checked;
-  for (const key of ['user', 'sender_name', 'host', 'port']) $(key).value = state.smtp[key];
+  for (const key of ['user', 'sender_name', 'host', 'port', 'password']) $(key).value = state.smtp[key];
   $('template').value = state.template;
   if (state.passwordInEnvironment) {
     $('password-label').innerHTML = `Password <input disabled value="from ${state.passwordVariable}">`;

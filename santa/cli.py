@@ -101,7 +101,7 @@ def resend(settings: Settings, template: EmailTemplate, assignments_file: Path, 
     givers = [saved.find_player(name) for name in names]
     messages = [template.render(settings, giver, saved.receiver_of(giver), saved.emails[giver]) for giver in givers]
 
-    with smtp_connection(settings.smtp, get_password()) as connection:
+    with smtp_connection(settings.smtp, get_password(settings.smtp)) as connection:
         for number, message in enumerate(messages, start=1):
             connection.send_message(message)
             print(f'Resent {number}/{len(messages)}')
@@ -118,7 +118,9 @@ def draw_and_deliver(args: argparse.Namespace, settings: Settings, template: Ema
         return EXIT_OK
 
     try:
-        service.draw_and_send(players, settings, template, output_dir, get_password(), _print_progress, args.seed)
+        service.draw_and_send(
+            players, settings, template, output_dir, get_password(settings.smtp), _print_progress, args.seed
+        )
     except service.PartialSendError as error:
         print(
             f'Error: sent {error.sent}/{error.total}; assignments saved to {error.assignments_file}; '

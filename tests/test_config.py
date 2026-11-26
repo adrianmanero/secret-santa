@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from santa.config import load_settings
+from santa.config import Settings, SmtpSettings, load_settings, save_settings
 from santa.errors import SecretSantaError
 from tests.helpers import make_config, write_file
 
@@ -25,6 +25,13 @@ class LoadSettingsTest(unittest.TestCase):
         self.assertEqual(settings.smtp.host, 'smtp.example.com')
         self.assertEqual(settings.smtp.port, 465)
         self.assertEqual(settings.event, {'budget': '$10'})
+
+    def test_password_round_trip(self):
+        path = self.dir / 'config.ini'
+        save_settings(Settings(smtp=SmtpSettings(user='me@example.com', password='app pass')), path)
+        settings = load_settings(path)
+        self.assertEqual(settings.smtp.password, 'app pass')
+        self.assertNotIn('app pass', repr(settings))
 
     def test_percent_sign_in_value(self):
         path = write_file(self.dir / 'config.ini', '[smtp]\nuser = me@example.com\n\n[event]\nbudget = 20%\n')

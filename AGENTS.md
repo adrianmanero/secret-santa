@@ -3,7 +3,7 @@
 - Read the task file you were given and do only what it asks.
 - Code lives in the `santa/` package (one module per concern, see README); `secret_santa.py` is only the entry point.
 - Python standard library only; must run with the system `python3` (3.9). No `tomllib`, no `match`, no `X | Y` type unions at runtime (use `from __future__ import annotations`).
-- Never send real emails. Never run the script with `--send`. Never read or print `credentials.json` or any password.
+- Never send real emails. Never run the script with `--send`. Never read or print `credentials.json`, `config.ini` or any password.
 - Never start, stop or reconfigure local model servers.
 - If something blocks you, retry once (max 10 minutes), then stop and write the problem in your final answer.
 - Python: after changing any Python code, format and lint it with Ruff using the config at

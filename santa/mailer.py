@@ -19,16 +19,16 @@ def get_password_from_env() -> str | None:
     return os.environ.get(PASSWORD_ENV_VAR) or None
 
 
-def get_password() -> str:
-    """Read the SMTP password from the environment, else prompt for it. It is never stored."""
-    password = get_password_from_env()
+def get_password(settings: SmtpSettings) -> str:
+    """The SMTP password from the environment, else from config.ini, else a prompt."""
+    password = get_password_from_env() or settings.password
     if password:
         return password
     try:
         password = getpass.getpass('SMTP password: ')
     except EOFError as error:
         raise SecretSantaError(
-            f'Could not read password from tty; set {PASSWORD_ENV_VAR} or run in a terminal'
+            f'Could not read password from tty; set smtp.password in config.ini, {PASSWORD_ENV_VAR}, or run in a terminal'
         ) from error
     if not password:
         raise SecretSantaError(f'Empty password; set {PASSWORD_ENV_VAR} or enter a password')

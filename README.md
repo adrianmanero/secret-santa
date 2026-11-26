@@ -7,8 +7,8 @@ or from the terminal. Nobody, not even the organiser, sees the pairs.
   nobody gets themselves and there are no closed pairs.
 - `exclude` lets a player skip someone (e.g. a partner).
 - Any event value left empty (e.g. no budget) removes the message lines that use it.
-- The password is never stored: it comes from `SECRET_SANTA_SMTP_PASSWORD`, the UI's password
-  field, or a terminal prompt.
+- The password comes from `SECRET_SANTA_SMTP_PASSWORD`, else `password` in `config.ini` (optional,
+  plain text), else the UI's password field or a terminal prompt.
 
 ## Setup
 
@@ -28,7 +28,7 @@ python3 secret_santa.py --ui
 
 Opens a local page (only reachable from this computer) to add players or import a CSV, fill in the
 event, edit the message, preview it with fake names, do a test run and send. "Save to files" writes
-`players.csv`, `config.ini` and the message file (never the password). `--no-browser` prints the
+`players.csv`, `config.ini` (password included) and the message file. `--no-browser` prints the
 address instead of opening it. Stop it with Ctrl+C.
 
 ## Terminal
@@ -63,7 +63,7 @@ address instead of opening it. Stop it with Ctrl+C.
 
 Gmail does not accept your normal account password. Enable 2-factor
 authentication, then create an **app password** (Google Account → Security →
-App passwords) and use that as the password in `SECRET_SANTA_SMTP_PASSWORD`.
+App passwords) and use that as the password (in `config.ini`, the UI or `SECRET_SANTA_SMTP_PASSWORD`).
 
 ## File formats
 
@@ -103,6 +103,7 @@ host = smtp.gmail.com
 port = 587
 user = you@example.com
 sender_name = Secret Santa
+password =
 
 [event]
 event_name = 2026 Holiday Party
@@ -112,8 +113,8 @@ date = 2026-12-24
 
 `host` (default `smtp.gmail.com`), `port` (default `587`) and `sender_name`
 (default `Secret Santa`) are optional. `user` is required. `[event]` is free
-key/values used as template placeholders. The password is **never** in the
-file.
+key/values used as template placeholders. `password` is optional and stored as
+plain text (`config.ini` is git-ignored); `SECRET_SANTA_SMTP_PASSWORD` overrides it.
 
 ## Options
 

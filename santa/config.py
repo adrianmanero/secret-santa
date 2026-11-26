@@ -19,6 +19,8 @@ class SmtpSettings:
     host: str = DEFAULT_HOST
     port: int = DEFAULT_PORT
     sender_name: str = DEFAULT_SENDER_NAME
+    # Optional, in plain text. Kept out of repr so it never shows up in tracebacks or logs.
+    password: str = field(default='', repr=False)
 
     @property
     def sender(self) -> str:
@@ -33,7 +35,7 @@ class Settings:
 
 
 def load_settings(path: Path) -> Settings:
-    """Read config.ini. Only smtp.user is required; the password is never stored here."""
+    """Read config.ini. Only smtp.user is required."""
     if not path.is_file():
         raise SecretSantaError(f'Config file not found: {path}')
 
@@ -63,19 +65,21 @@ def load_settings(path: Path) -> Settings:
             host=smtp.get('host', '').strip() or DEFAULT_HOST,
             port=port,
             sender_name=smtp.get('sender_name', '').strip() or DEFAULT_SENDER_NAME,
+            password=smtp.get('password', '').strip(),
         ),
         event=event,
     )
 
 
 def save_settings(settings: Settings, path: Path) -> None:
-    """Write config.ini. The password is never part of the settings, so it is never written."""
+    """Write config.ini, including the password (empty if there is none)."""
     parser = configparser.ConfigParser(interpolation=None)
     parser['smtp'] = {
         'host': settings.smtp.host,
         'port': str(settings.smtp.port),
         'user': settings.smtp.user,
         'sender_name': settings.smtp.sender_name,
+        'password': settings.smtp.password,
     }
     parser['event'] = settings.event
     with open(path, 'w', encoding='utf-8') as config_file:

@@ -123,9 +123,9 @@ class Api:
 
     def send(self, body: dict[str, Any]) -> dict[str, Any]:
         players, settings, template = _parse_all(body)
-        password = get_password_from_env() or str(body.get('password') or '')
+        password = get_password_from_env() or settings.smtp.password
         if not password:
-            raise SecretSantaError('Enter the email password (it is only used for this send and never stored).')
+            raise SecretSantaError('Enter the email password.')
         try:
             assignments_file = service.draw_and_send(players, settings, template, self.files.players.parent, password)
         except service.PartialSendError as error:
@@ -220,17 +220,24 @@ def _settings_from_json(body: dict[str, Any]) -> Settings:
             host=str(smtp.get('host', '')).strip() or DEFAULT_HOST,
             port=port,
             sender_name=str(smtp.get('sender_name', '')).strip() or DEFAULT_SENDER_NAME,
+            password=str(body.get('password') or '').strip(),
         ),
         event=event,
     )
 
 
 def _smtp_to_json(smtp: SmtpSettings) -> dict[str, Any]:
-    return {'host': smtp.host, 'port': smtp.port, 'user': smtp.user, 'sender_name': smtp.sender_name}
+    return {
+        'host': smtp.host,
+        'port': smtp.port,
+        'user': smtp.user,
+        'sender_name': smtp.sender_name,
+        'password': smtp.password,
+    }
 
 
 def _default_smtp() -> dict[str, Any]:
-    return {'host': DEFAULT_HOST, 'port': DEFAULT_PORT, 'user': '', 'sender_name': DEFAULT_SENDER_NAME}
+    return {'host': DEFAULT_HOST, 'port': DEFAULT_PORT, 'user': '', 'sender_name': DEFAULT_SENDER_NAME, 'password': ''}
 
 
 def _text(body: dict[str, Any], key: str) -> str:

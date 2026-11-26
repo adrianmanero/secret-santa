@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from santa.cli import main
-from tests.helpers import SENDER, THREE_PLAYERS, make_config, make_players_csv, make_template
+from tests.helpers import ORGANISER, SENDER, THREE_PLAYERS, make_config, make_players_csv, make_template
 
 PASSWORD_ENV = {'SECRET_SANTA_SMTP_PASSWORD': 'secret'}
 FIVE_PLAYERS = [(name, f'{name.lower()}@example.com', '') for name in ('Alice', 'Bob', 'Carol', 'Dave', 'Eve')]
@@ -126,6 +126,13 @@ class SendTest(CliTestCase):
 
 
 class PasswordTest(CliTestCase):
+    def test_password_from_config(self):
+        self.config.write_text(self.config.read_text().replace('[event]', 'password = from-config\n\n[event]'))
+        with mock.patch('smtplib.SMTP') as smtp_class:
+            code, _, _ = self.run_cli('--send', env={})
+        self.assertEqual(code, 0)
+        smtp_class.return_value.login.assert_called_once_with(ORGANISER, 'from-config')
+
     def test_no_tty(self):
         with mock.patch('getpass.getpass', side_effect=EOFError):
             code, _, err = self.run_cli('--send', env={})

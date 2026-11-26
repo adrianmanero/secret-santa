@@ -58,7 +58,7 @@ class ApiTest(ApiTestCase):
         self.assertEqual([player.name for player in load_players(self.files.players)], ['Alice', 'Bob', 'Carol'])
         settings = load_settings(self.files.config)
         self.assertEqual(settings.smtp.sender, f'Santa <{ORGANISER}>')
-        self.assertNotIn('password', self.files.config.read_text())
+        self.assertEqual(settings.smtp.password, '')
         state = self.api.state()
         self.assertEqual(state['players'][0]['exclude'], ['Bob'])
         self.assertEqual(state['event'], EVENT)
@@ -99,6 +99,10 @@ class ApiSendTest(ApiTestCase):
         with mock.patch('smtplib.SMTP') as smtp_class, self.assertRaises(SecretSantaError):
             self.api.send(request_body())
         smtp_class.assert_not_called()
+
+    def test_password_is_saved_and_loaded(self):
+        self.api.save(request_body(password='secret'))
+        self.assertEqual(self.api.state()['smtp']['password'], 'secret')
 
     def test_send(self):
         with mock.patch('smtplib.SMTP') as smtp_class:
