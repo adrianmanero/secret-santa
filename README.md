@@ -20,6 +20,9 @@ Standard library only. `uv sync` creates `.venv` with Python 3.12 (see `.python-
 uv sync
 ```
 
+Your game lives in `data/` (git-ignored: settings with the password, players, message, draws and
+outbox). The first run creates it by copying `examples/`; edit those copies, or use the web UI.
+
 ## Web UI
 
 ```sh
@@ -34,11 +37,11 @@ address instead of opening it. Stop it with Ctrl+C.
 
 ## Terminal
 
-1. Copy the examples into `data/` and edit them (or create them from the UI with "Save to files"):
+1. Run it once to create `data/` from `examples/`, then edit `data/config.ini`,
+   `data/players.csv` and `data/message.txt`:
 
    ```sh
-   mkdir -p data
-   cp examples/* data/
+   python3 secret_santa.py
    ```
 
 2. Check the message with a fake sample:

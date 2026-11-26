@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 
@@ -12,10 +13,11 @@ from secret_santa.errors import SecretSantaError
 from secret_santa.mailer import get_password, smtp_connection
 from secret_santa.messages import EmailTemplate
 from secret_santa.players import load_players
-from secret_santa.storage import OUTBOX_DIR_NAME, load_draw
+from secret_santa.storage import load_draw
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_DIR / 'data'
+EXAMPLES_DIR = PROJECT_DIR / 'examples'
 EXIT_OK = 0
 EXIT_ERROR = 1
 EXIT_INTERRUPTED = 130
@@ -71,6 +73,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def run(args: argparse.Namespace) -> int:
+    created = create_missing_data_files(args)
+    if created:
+        print(f'First run: copied {", ".join(path.name for path in created)} from examples/ into {DATA_DIR}.')
+        if not args.ui:
+            print('Edit them (or use --ui) and run again.')
+            return EXIT_OK
+
     if args.ui:
         files = web.UiFiles(players=args.players, config=args.config, template=args.template)
         web.serve(files, open_browser=not args.no_browser)
@@ -86,6 +95,21 @@ def run(args: argparse.Namespace) -> int:
             raise SecretSantaError('--resend requires --assignments FILE')
         return resend(settings, template, args.assignments, args.resend)
     return draw_and_deliver(args, settings, template)
+
+
+def create_missing_data_files(args: argparse.Namespace) -> list[Path]:
+    """Copy each missing default data file (data/config.ini, players.csv, message.txt) from examples/.
+
+    Only the defaults: a path given with --players, --config or --template is never created.
+    """
+    created = []
+    for path in (args.config, args.players, args.template):
+        example = EXAMPLES_DIR / path.name
+        if path.parent == DATA_DIR and not path.exists() and example.is_file():
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(example, path)
+            created.append(path)
+    return created
 
 
 def preview(settings: Settings, template: EmailTemplate) -> int:
@@ -117,7 +141,7 @@ def draw_and_deliver(args: argparse.Namespace, settings: Settings, template: Ema
 
     if not args.send:
         result = service.dry_run(players, settings, template, output_dir, args.save_assignments, args.seed)
-        print(f'{result.count} emails written to {OUTBOX_DIR_NAME}/')
+        print(f'{result.count} emails written to {result.outbox}')
         return EXIT_OK
 
     try:

@@ -40,7 +40,7 @@ class DryRunTest(CliTestCase):
     def test_writes_one_eml_per_player_and_reveals_nothing(self):
         code, out, _ = self.run_cli('--seed', '1')
         self.assertEqual(code, 0)
-        self.assertEqual(out.strip(), '3 emails written to outbox/')
+        self.assertEqual(out.strip(), f'3 emails written to {self.dir / "outbox"}')
 
         emls = sorted((self.dir / 'outbox').glob('*.eml'))
         self.assertEqual([path.stem for path in emls], ['Alice', 'Bob', 'Carol'])
@@ -125,6 +125,32 @@ class SendTest(CliTestCase):
         [assignments_file] = self.assignments_files()
         self.assertIn(f'python3 secret_santa.py --resend {quoted} --assignments {assignments_file}', err)
         smtp_class.return_value.quit.assert_called_once_with()
+
+
+class FirstRunTest(CliTestCase):
+    def test_creates_data_from_examples_and_stops(self):
+        data_dir = self.dir / 'data'
+        with mock.patch('secret_santa.cli.DATA_DIR', data_dir):
+            code, out, _ = self.run_default_paths()
+        self.assertEqual(code, 0)
+        self.assertEqual(sorted(path.name for path in data_dir.iterdir()), ['config.ini', 'message.txt', 'players.csv'])
+        self.assertIn('First run', out)
+        self.assertFalse((data_dir / 'outbox').exists())
+
+    def test_existing_files_are_kept(self):
+        data_dir = self.dir / 'data'
+        data_dir.mkdir()
+        (data_dir / 'config.ini').write_text('mine', encoding='utf-8')
+        with mock.patch('secret_santa.cli.DATA_DIR', data_dir):
+            self.run_default_paths()
+        self.assertEqual((data_dir / 'config.ini').read_text(encoding='utf-8'), 'mine')
+        self.assertTrue((data_dir / 'players.csv').exists())
+
+    def run_default_paths(self) -> tuple[int, str, str]:
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with mock.patch.dict('os.environ', {}, clear=True), redirect_stdout(stdout), redirect_stderr(stderr):
+            code = main([])
+        return code, stdout.getvalue(), stderr.getvalue()
 
 
 class PasswordTest(CliTestCase):
