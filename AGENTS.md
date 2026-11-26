@@ -8,8 +8,8 @@
 - Never start, stop or reconfigure local model servers.
 - If something blocks you, retry once (max 10 minutes), then stop and write the problem in your final answer.
 - Python: after changing any Python code, format and lint it with Ruff using the config at
-  `/Users/adrianmanero/Documents/ruff.toml` (picked up automatically for files under `~/Documents`; elsewhere pass
-  `--config /Users/adrianmanero/Documents/ruff.toml`):
+  `~/Documents/ruff.toml` (picked up automatically for files under `~/Documents`; elsewhere pass
+  `--config ~/Documents/ruff.toml`):
   `uvx ruff check --extend-select I,EXE --fix <files>` then `uvx ruff format <files>`. Finish with zero warnings.
   `I` sorts imports in PEP 8 order (standard library, then third-party, then local, one blank line between groups);
   `EXE` means a file with a shebang must be executable (`chmod +x`, committed with that mode).
