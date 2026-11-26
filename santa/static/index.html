@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Secret Santa</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
   :root {
     --bg: #f6f3ee; --card: #fffdf9; --ink: #1f2420; --muted: #6b716b; --line: #e2ddd3;
@@ -91,15 +92,6 @@
   </section>
 
   <section>
-    <h2>Message</h2>
-    <p class="hint">First line <code>Subject: …</code>, then the text. Use <code>$giver</code>, <code>$receiver</code>,
-      <code>$event_name</code>, <code>$date</code>, <code>$budget</code>; write <code>$$</code> for a dollar sign.</p>
-    <textarea id="template" spellcheck="false"></textarea>
-    <div class="row"><button id="preview">Preview</button></div>
-    <pre id="preview-out" hidden></pre>
-  </section>
-
-  <section>
     <h2>Email account</h2>
     <p class="hint">The account that sends the emails. For Gmail use an app password.</p>
     <div class="grid">
@@ -109,6 +101,15 @@
       <label>Port <input id="port" inputmode="numeric"></label>
       <label id="password-label">Password <input id="password" type="password" autocomplete="off"></label>
     </div>
+  </section>
+
+  <section>
+    <h2>Message</h2>
+    <p class="hint">First line <code>Subject: …</code>, then the text. Use <code>$giver</code>, <code>$receiver</code>,
+      <code>$event_name</code>, <code>$date</code>, <code>$budget</code>; write <code>$$</code> for a dollar sign.</p>
+    <textarea id="template" spellcheck="false"></textarea>
+    <div class="row"><button id="preview">Preview</button></div>
+    <pre id="preview-out" hidden></pre>
   </section>
 
   <section>

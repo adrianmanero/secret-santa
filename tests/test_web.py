@@ -146,6 +146,11 @@ class HttpTest(unittest.TestCase):
             self.call('/?token=wrong')
         self.assertEqual(raised.exception.code, 404)
 
+    def test_favicon_is_public(self):
+        status, content = self.call('/favicon.svg', token='')
+        self.assertEqual(status, 200)
+        self.assertIn(b'<svg', content)
+
     def test_api_needs_the_token_header(self):
         status, content = self.call('/api/state')
         self.assertEqual(status, 200)

@@ -32,7 +32,9 @@ from santa.mailer import PASSWORD_ENV_VAR, get_password_from_env
 from santa.messages import EmailTemplate
 from santa.players import Player, format_players, load_players, parse_players, save_players
 
-PAGE = Path(__file__).with_name('static') / 'index.html'
+STATIC_DIR = Path(__file__).with_name('static')
+PAGE = STATIC_DIR / 'index.html'
+FAVICON = STATIC_DIR / 'favicon.svg'
 TOKEN_HEADER = 'X-Santa-Token'
 SAMPLE_GIVER, SAMPLE_RECEIVER, SAMPLE_EMAIL = 'Alice', 'Bob', 'alice@example.com'
 
@@ -141,6 +143,9 @@ def _handler_class(api: Api, token: str) -> type[BaseHTTPRequestHandler]:
         def do_GET(self) -> None:
             if self.path == f'/?token={token}':
                 self._send(HTTPStatus.OK, PAGE.read_bytes(), 'text/html; charset=utf-8')
+            elif self.path == '/favicon.svg':
+                # Public on purpose: browsers fetch the tab icon without the token header.
+                self._send(HTTPStatus.OK, FAVICON.read_bytes(), 'image/svg+xml')
             elif self.path == '/api/state' and self._authorised():
                 self._send_json(HTTPStatus.OK, api.state)
             else:
