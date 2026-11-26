@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import io
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -57,13 +58,19 @@ def parse_players(text: str, source: str = 'Players CSV') -> list[Player]:
     return players
 
 
+def format_players(players: list[Player]) -> str:
+    """Players as CSV text in the format parse_players reads."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator='\n')
+    writer.writerow(['name', 'email', 'exclude'])
+    for player in players:
+        writer.writerow([player.name, player.email, ';'.join(player.exclude)])
+    return buffer.getvalue()
+
+
 def save_players(players: list[Player], path: Path) -> None:
     """Write players.csv in the format parse_players reads."""
-    with open(path, 'w', newline='', encoding='utf-8') as csv_file:
-        writer = csv.writer(csv_file)
-        writer.writerow(['name', 'email', 'exclude'])
-        for player in players:
-            writer.writerow([player.name, player.email, ';'.join(player.exclude)])
+    path.write_text(format_players(players), encoding='utf-8')
 
 
 def validate_players(players: list[Player]) -> None:

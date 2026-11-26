@@ -30,7 +30,7 @@ from santa.config import (
 from santa.errors import SecretSantaError
 from santa.mailer import PASSWORD_ENV_VAR, get_password_from_env
 from santa.messages import EmailTemplate
-from santa.players import Player, load_players, parse_players, save_players
+from santa.players import Player, format_players, load_players, parse_players, save_players
 
 PAGE = Path(__file__).with_name('static') / 'index.html'
 TOKEN_HEADER = 'X-Santa-Token'
@@ -69,6 +69,7 @@ class Api:
     def routes(self) -> dict[str, Callable[[dict[str, Any]], dict[str, Any]]]:
         return {
             '/api/import-csv': self.import_csv,
+            '/api/export-csv': self.export_csv,
             '/api/save': self.save,
             '/api/preview': self.preview,
             '/api/dry-run': self.dry_run,
@@ -93,6 +94,11 @@ class Api:
     def import_csv(self, body: dict[str, Any]) -> dict[str, Any]:
         players = parse_players(_text(body, 'csv'), source='Imported CSV')
         return {'players': [_player_to_json(player) for player in players]}
+
+    def export_csv(self, body: dict[str, Any]) -> dict[str, Any]:
+        """The players in the page as CSV, without validating them, so a half-filled list can be kept."""
+        players = [_player_from_json(item) for item in body.get('players') or []]
+        return {'csv': format_players(players)}
 
     def save(self, body: dict[str, Any]) -> dict[str, Any]:
         players, settings, template = _parse_all(body)

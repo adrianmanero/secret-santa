@@ -74,6 +74,7 @@
     <div class="row">
       <button id="add-player">Add player</button>
       <button id="import-csv">Import CSV…</button>
+      <button id="export-csv">Download CSV</button>
       <input id="csv-file" type="file" accept=".csv,text/csv" hidden>
     </div>
   </section>
@@ -216,6 +217,16 @@ $('csv-file').onchange = () => run(null, async () => {
   players.forEach(addPlayer);
   $('csv-file').value = '';
   status(`Imported ${players.length} players from ${file.name}.`, 'ok');
+});
+$('export-csv').onclick = () => run(null, async () => {
+  const { players } = collect();
+  const { csv } = await api('/api/export-csv', { players });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  link.download = 'players.csv';
+  link.click();
+  URL.revokeObjectURL(link.href);
+  status(`Downloaded ${players.length} players as players.csv.`, 'ok');
 });
 $('no-budget').onchange = () => { $('budget').disabled = $('no-budget').checked; };
 $('preview').onclick = () => run(null, async () => {

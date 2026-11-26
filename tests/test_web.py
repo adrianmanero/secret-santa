@@ -68,6 +68,14 @@ class ApiTest(ApiTestCase):
         result = self.api.import_csv({'csv': '﻿name;email;exclude\nAna;ana@example.com;Luis\n'})
         self.assertEqual(result['players'], [{'name': 'Ana', 'email': 'ana@example.com', 'exclude': ['Luis']}])
 
+    def test_export_csv_round_trips_through_import(self):
+        players = [
+            {'name': 'Ana', 'email': 'ana@example.com', 'exclude': ['Luis', 'Eva']},
+            {'name': 'Luis, Jr.', 'email': 'luis@example.com', 'exclude': []},
+        ]
+        csv_text = self.api.export_csv({'players': players})['csv']
+        self.assertEqual(self.api.import_csv({'csv': csv_text})['players'], players)
+
     def test_preview_with_no_budget(self):
         text = self.api.preview(request_body(event={**EVENT, 'budget': ''}))['text']
         self.assertIn('Subject: Gift (Party)', text)
