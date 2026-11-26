@@ -1,4 +1,4 @@
-# Agent rules for SecretSanta
+# Agent rules for secret-santa
 
 - Read the task file you were given and do only what it asks.
 - Code lives in the `santa/` package (one module per concern, see README); `secret_santa.py` is only the entry point.
