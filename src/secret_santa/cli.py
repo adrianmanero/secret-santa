@@ -6,15 +6,16 @@ import argparse
 import sys
 from pathlib import Path
 
-from santa import service, web
-from santa.config import Settings, load_settings
-from santa.errors import SecretSantaError
-from santa.mailer import get_password, smtp_connection
-from santa.messages import EmailTemplate
-from santa.players import load_players
-from santa.storage import OUTBOX_DIR_NAME, load_draw
+from secret_santa import service, web
+from secret_santa.config import Settings, load_settings
+from secret_santa.errors import SecretSantaError
+from secret_santa.mailer import get_password, smtp_connection
+from secret_santa.messages import EmailTemplate
+from secret_santa.players import load_players
+from secret_santa.storage import OUTBOX_DIR_NAME, load_draw
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_DIR / 'data'
 EXIT_OK = 0
 EXIT_ERROR = 1
 EXIT_INTERRUPTED = 130
@@ -41,13 +42,13 @@ def build_parser() -> argparse.ArgumentParser:
         description='Draw a random single-cycle Secret Santa assignment and email each player.',
     )
     parser.add_argument(
-        '--players', type=Path, default=PROJECT_DIR / 'players.csv', help='players CSV (default: players.csv)'
+        '--players', type=Path, default=DATA_DIR / 'players.csv', help='players CSV (default: data/players.csv)'
     )
     parser.add_argument(
-        '--template', type=Path, default=PROJECT_DIR / 'message.txt', help='email template (default: message.txt)'
+        '--template', type=Path, default=DATA_DIR / 'message.txt', help='email template (default: data/message.txt)'
     )
     parser.add_argument(
-        '--config', type=Path, default=PROJECT_DIR / 'config.ini', help='settings file (default: config.ini)'
+        '--config', type=Path, default=DATA_DIR / 'config.ini', help='settings file (default: data/config.ini)'
     )
     parser.add_argument('--seed', type=int, help='random seed for a reproducible draw (tests only)')
 
@@ -60,7 +61,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
-        '--save-assignments', action='store_true', help='dry run: also write assignments-YYYYMMDD-HHMMSS.json'
+        '--save-assignments',
+        action='store_true',
+        help='dry run: also write assignments/assignments-YYYYMMDD-HHMMSS.json',
     )
     parser.add_argument('--assignments', type=Path, help='assignments file used by --resend')
     parser.add_argument('--no-browser', action='store_true', help='with --ui: print the address instead of opening it')

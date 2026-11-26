@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from santa.errors import SecretSantaError
-from santa.players import Player, load_players, validate_players
+from secret_santa.errors import SecretSantaError
+from secret_santa.players import Player, load_players, validate_players
 from tests.helpers import make_players
 
 

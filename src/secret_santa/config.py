@@ -6,7 +6,7 @@ import configparser
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from santa.errors import SecretSantaError
+from secret_santa.errors import SecretSantaError
 
 DEFAULT_HOST = 'smtp.gmail.com'
 DEFAULT_PORT = 587

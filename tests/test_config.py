@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from santa.config import Settings, SmtpSettings, load_settings, save_settings
-from santa.errors import SecretSantaError
+from secret_santa.config import Settings, SmtpSettings, load_settings, save_settings
+from secret_santa.errors import SecretSantaError
 from tests.helpers import make_config, write_file
 
 

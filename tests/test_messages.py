@@ -2,8 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from santa.errors import SecretSantaError
-from santa.messages import EmailTemplate
+from secret_santa.errors import SecretSantaError
+from secret_santa.messages import EmailTemplate
 from tests.helpers import SENDER, make_settings, make_template, write_file
 
 

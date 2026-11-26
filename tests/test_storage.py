@@ -4,8 +4,8 @@ import unittest
 from email.message import EmailMessage
 from pathlib import Path
 
-from santa.errors import SecretSantaError
-from santa.storage import load_draw, save_draw, write_outbox
+from secret_santa.errors import SecretSantaError
+from secret_santa.storage import load_draw, save_draw, write_outbox
 from tests.helpers import make_players
 
 

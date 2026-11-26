@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from santa.config import Settings, SmtpSettings
-from santa.players import Player
+from secret_santa.config import Settings, SmtpSettings
+from secret_santa.players import Player
 
 ORGANISER = 'organiser@example.com'
 SENDER = f'Secret Santa <{ORGANISER}>'

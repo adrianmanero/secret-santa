@@ -8,8 +8,8 @@ import smtplib
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from santa.config import SmtpSettings
-from santa.errors import SecretSantaError
+from secret_santa.config import SmtpSettings
+from secret_santa.errors import SecretSantaError
 
 PASSWORD_ENV_VAR = 'SECRET_SANTA_SMTP_PASSWORD'
 SSL_PORT = 465

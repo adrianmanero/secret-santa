@@ -9,7 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from santa.cli import main
+from secret_santa.cli import main
 from tests.helpers import ORGANISER, SENDER, THREE_PLAYERS, make_config, make_players_csv, make_template
 
 PASSWORD_ENV = {'SECRET_SANTA_SMTP_PASSWORD': 'secret'}
@@ -33,7 +33,7 @@ class CliTestCase(unittest.TestCase):
         return code, stdout.getvalue(), stderr.getvalue()
 
     def assignments_files(self) -> list[Path]:
-        return list(self.dir.glob('assignments-*.json'))
+        return list(self.dir.glob('assignments/assignments-*.json'))
 
 
 class DryRunTest(CliTestCase):
@@ -104,7 +104,7 @@ class SendTest(CliTestCase):
         self.assertIn('SMTP authentication failed', err)
         self.assertIn('Nothing was sent', err)
         self.assertNotIn('--resend', err)
-        self.assertEqual(list(self.dir.glob('assignments-*.json')), [])
+        self.assertEqual(list(self.dir.glob('assignments/assignments-*.json')), [])
 
     def test_partial_failure_lists_missing_givers_alphabetically(self):
         delivered = []
@@ -148,7 +148,7 @@ class PasswordTest(CliTestCase):
         self.assertIn('Empty password', err)
 
     def test_keyboard_interrupt(self):
-        with mock.patch('santa.cli.EmailTemplate.load', side_effect=KeyboardInterrupt):
+        with mock.patch('secret_santa.cli.EmailTemplate.load', side_effect=KeyboardInterrupt):
             code, _, err = self.run_cli('--preview')
         self.assertEqual(code, 130)
         self.assertIn('interrupted', err)

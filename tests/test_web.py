@@ -11,10 +11,10 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from santa import web
-from santa.config import load_settings
-from santa.errors import SecretSantaError
-from santa.players import load_players
+from secret_santa import web
+from secret_santa.config import load_settings
+from secret_santa.errors import SecretSantaError
+from secret_santa.players import load_players
 from tests.helpers import EVENT, ORGANISER, THREE_PLAYERS, make_players_csv
 
 TEMPLATE = 'Subject: Gift ($event_name)\n\nHi $giver, gift for $receiver.\nBudget: $budget\n'

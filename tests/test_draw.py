@@ -1,7 +1,7 @@
 import unittest
 
-from santa.draw import draw
-from santa.errors import SecretSantaError
+from secret_santa.draw import draw
+from secret_santa.errors import SecretSantaError
 from tests.helpers import make_players
 
 

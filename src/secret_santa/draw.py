@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import random
 
-from santa.errors import SecretSantaError
-from santa.players import Player
+from secret_santa.errors import SecretSantaError
+from secret_santa.players import Player
 
 MAX_ATTEMPTS = 10_000
 

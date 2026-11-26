@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from santa.errors import SecretSantaError
+from secret_santa.errors import SecretSantaError
 
 MIN_PLAYERS = 3
 EMAIL_PATTERN = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')

@@ -5,7 +5,9 @@ import os
 import sys
 from pathlib import Path
 
-VENV_PYTHON = Path(__file__).resolve().parent / '.venv' / 'bin' / 'python'
+PROJECT_DIR = Path(__file__).resolve().parent
+VENV_PYTHON = PROJECT_DIR / '.venv' / 'bin' / 'python'
+SOURCE_DIR = PROJECT_DIR / 'src'
 
 
 def use_project_venv() -> None:
@@ -18,6 +20,7 @@ if __name__ == '__main__':
     use_project_venv()
 
     # Imported only after the venv switch, so the project code runs on the venv's Python.
-    from santa.cli import main
+    sys.path.insert(0, str(SOURCE_DIR))
+    from secret_santa.cli import main
 
     sys.exit(main())

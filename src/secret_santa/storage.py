@@ -9,11 +9,12 @@ from datetime import datetime
 from email.message import EmailMessage
 from pathlib import Path
 
-from santa.draw import Assignments
-from santa.errors import SecretSantaError
-from santa.players import Player
+from secret_santa.draw import Assignments
+from secret_santa.errors import SecretSantaError
+from secret_santa.players import Player
 
 OUTBOX_DIR_NAME = 'outbox'
+ASSIGNMENTS_DIR_NAME = 'assignments'
 
 
 @dataclass(frozen=True)
@@ -54,9 +55,11 @@ def write_outbox(emails: list[tuple[str, EmailMessage]], outbox: Path) -> None:
 
 
 def save_draw(assignments: Assignments, players: list[Player], directory: Path) -> Path:
-    """Write assignments-YYYYMMDD-HHMMSS.json and return its path."""
+    """Write assignments/assignments-YYYYMMDD-HHMMSS.json under directory and return its path."""
     now = datetime.now()
-    path = directory / f'assignments-{now:%Y%m%d-%H%M%S}.json'
+    folder = directory / ASSIGNMENTS_DIR_NAME
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f'assignments-{now:%Y%m%d-%H%M%S}.json'
     data = {
         'created': now.isoformat(timespec='seconds'),
         'players': {player.name: player.email for player in players},

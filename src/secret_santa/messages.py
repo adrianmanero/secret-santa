@@ -7,8 +7,8 @@ from email.message import EmailMessage
 from pathlib import Path
 from string import Template
 
-from santa.config import Settings
-from santa.errors import SecretSantaError
+from secret_santa.config import Settings
+from secret_santa.errors import SecretSantaError
 
 SUBJECT_PREFIX = 'subject:'
 

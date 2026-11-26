@@ -3,6 +3,11 @@ test servers, so no test can send an email."""
 
 import smtplib
 import socket
+import sys
+from pathlib import Path
+
+# The code lives in src/ (see secret_santa.py); make it importable however the tests are started.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'src'))
 
 LOOPBACK = {'127.0.0.1', 'localhost', '::1'}
 _create_connection = socket.create_connection

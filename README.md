@@ -28,16 +28,17 @@ python3 secret_santa.py --ui
 
 Opens a local page (only reachable from this computer) to add players or import a CSV, fill in the
 event, edit the message, preview it with fake names, do a test run and send. "Save to files" writes
-`players.csv`, `config.ini` (password included) and the message file. `--no-browser` prints the
+`data/players.csv`, `data/config.ini` (password included) and `data/message.txt`, creating `data/` if
+needed. `--no-browser` prints the
 address instead of opening it. Stop it with Ctrl+C.
 
 ## Terminal
 
-1. Copy the example files and edit them (or create them from the UI with "Save to files"):
+1. Copy the examples into `data/` and edit them (or create them from the UI with "Save to files"):
 
    ```sh
-   cp config.example.ini config.ini
-   cp players.example.csv players.csv
+   mkdir -p data
+   cp examples/* data/
    ```
 
 2. Check the message with a fake sample:
@@ -46,7 +47,7 @@ address instead of opening it. Stop it with Ctrl+C.
    python3 secret_santa.py --preview
    ```
 
-3. Test run: writes one `.eml` per player to `outbox/` and sends nothing:
+3. Test run: writes one `.eml` per player to `data/outbox/` and sends nothing:
 
    ```sh
    python3 secret_santa.py
@@ -114,27 +115,27 @@ date = 2026-12-24
 `host` (default `smtp.gmail.com`), `port` (default `587`) and `sender_name`
 (default `Secret Santa`) are optional. `user` is required. `[event]` is free
 key/values used as template placeholders. `password` is optional and stored as
-plain text (`config.ini` is git-ignored); `SECRET_SANTA_SMTP_PASSWORD` overrides it.
+plain text (`data/` is git-ignored); `SECRET_SANTA_SMTP_PASSWORD` overrides it.
 
 ## Options
 
 | Option | Description |
 | ------ | ----------- |
-| `--players FILE` | Players CSV (default: `players.csv` next to the script) |
-| `--template FILE` | Email template (default: `message.txt` next to the script) |
-| `--config FILE` | Config file (default: `config.ini` next to the script) |
+| `--players FILE` | Players CSV (default: `data/players.csv`) |
+| `--template FILE` | Email template (default: `data/message.txt`) |
+| `--config FILE` | Config file (default: `data/config.ini`) |
 | `--seed N` | Random seed for reproducible assignments (tests only) |
 | `--ui` | Open the web UI (`--no-browser` to only print its address) |
 | `--preview` | Print one sample email with fake names and exit (no players.csv needed) |
 | `--send` | Actually send the emails (default is a dry run) |
-| `--save-assignments` | Also write `assignments-YYYYMMDD-HHMMSS.json` |
+| `--save-assignments` | Also write `assignments/assignments-YYYYMMDD-HHMMSS.json` |
 | `--resend NAME [NAME ...] --assignments FILE` | Resend one or more players' emails from a saved assignments file (no players.csv needed) |
 
 ## Output files
 
 For the draw path (`--send` or the default dry run), `outbox/` and
-`assignments-YYYYMMDD-HHMMSS.json` are written **next to the players file in
-use** (`--players`), not next to the script. `--send` always writes the
+`assignments/assignments-YYYYMMDD-HHMMSS.json` are written **next to the players
+file in use** (`--players`), so in `data/` by default. `--send` always writes the
 assignments file before connecting; if a send fails halfway, the sent count,
 the assignments file path and a `--resend` hint are printed to stderr.
 `--resend` does not write any files.
@@ -151,15 +152,17 @@ email with `--resend`.
 | Path | Contents |
 | ---- | -------- |
 | `secret_santa.py` | Entry point (`python3 secret_santa.py` or `./secret_santa.py`) |
-| `santa/config.py` | `config.ini`: SMTP account and event values |
-| `santa/players.py` | `players.csv`: loading and validation |
-| `santa/draw.py` | The draw (random single cycle with exclusions) |
-| `santa/messages.py` | `message.txt` template and email rendering |
-| `santa/mailer.py` | Password and SMTP delivery |
-| `santa/storage.py` | `outbox/` and the saved assignments files |
-| `santa/service.py` | Draw, test run and send flows shared by the terminal and the UI |
-| `santa/cli.py` | Command line options |
-| `santa/web.py`, `santa/static/` | Local web UI |
+| `examples/` | Starting `config.ini`, `players.csv` and `message.txt` |
+| `data/` | Your game, git-ignored: `config.ini`, `players.csv`, `message.txt`, `assignments/`, `outbox/` |
+| `src/secret_santa/config.py` | `config.ini`: SMTP account and event values |
+| `src/secret_santa/players.py` | `players.csv`: loading and validation |
+| `src/secret_santa/draw.py` | The draw (random single cycle with exclusions) |
+| `src/secret_santa/messages.py` | `message.txt` template and email rendering |
+| `src/secret_santa/mailer.py` | Password and SMTP delivery |
+| `src/secret_santa/storage.py` | `outbox/` and the saved assignments files |
+| `src/secret_santa/service.py` | Draw, test run and send flows shared by the terminal and the UI |
+| `src/secret_santa/cli.py` | Command line options |
+| `src/secret_santa/web.py`, `src/secret_santa/static/` | Local web UI |
 | `tests/` | Unit and end-to-end tests; email delivery is always mocked |
 
 ## Development

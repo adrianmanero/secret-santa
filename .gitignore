@@ -1,7 +1,5 @@
-config.ini
-players.csv
-outbox/
-assignments*.json
+# Your own game: settings (with the password), players, message, draws and outbox.
+data/
 __pycache__/
 .venv/
 .ruff_cache/

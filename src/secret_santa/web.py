@@ -17,8 +17,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from santa import service
-from santa.config import (
+from secret_santa import service
+from secret_santa.config import (
     DEFAULT_HOST,
     DEFAULT_PORT,
     DEFAULT_SENDER_NAME,
@@ -27,10 +27,10 @@ from santa.config import (
     load_settings,
     save_settings,
 )
-from santa.errors import SecretSantaError
-from santa.mailer import PASSWORD_ENV_VAR, get_password_from_env
-from santa.messages import EmailTemplate
-from santa.players import Player, format_players, load_players, parse_players, save_players
+from secret_santa.errors import SecretSantaError
+from secret_santa.mailer import PASSWORD_ENV_VAR, get_password_from_env
+from secret_santa.messages import EmailTemplate
+from secret_santa.players import Player, format_players, load_players, parse_players, save_players
 
 STATIC_DIR = Path(__file__).with_name('static')
 PAGE = STATIC_DIR / 'index.html'
@@ -104,6 +104,8 @@ class Api:
 
     def save(self, body: dict[str, Any]) -> dict[str, Any]:
         players, settings, template = _parse_all(body)
+        for path in vars(self.files).values():
+            path.parent.mkdir(parents=True, exist_ok=True)
         save_players(players, self.files.players)
         save_settings(settings, self.files.config)
         self.files.template.write_text(template.text, encoding='utf-8')

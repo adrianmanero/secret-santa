@@ -7,13 +7,13 @@ from dataclasses import dataclass
 from email.message import EmailMessage
 from pathlib import Path
 
-from santa.config import Settings
-from santa.draw import draw
-from santa.errors import SecretSantaError
-from santa.mailer import smtp_connection
-from santa.messages import EmailTemplate
-from santa.players import Player, validate_players
-from santa.storage import OUTBOX_DIR_NAME, save_draw, write_outbox
+from secret_santa.config import Settings
+from secret_santa.draw import draw
+from secret_santa.errors import SecretSantaError
+from secret_santa.mailer import smtp_connection
+from secret_santa.messages import EmailTemplate
+from secret_santa.players import Player, validate_players
+from secret_santa.storage import OUTBOX_DIR_NAME, save_draw, write_outbox
 
 Email = tuple[str, EmailMessage]
 """(giver name, message)."""
