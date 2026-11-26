@@ -102,7 +102,9 @@ class SendTest(CliTestCase):
             code, _, err = self.run_cli('--seed', '1', '--send')
         self.assertEqual(code, 1)
         self.assertIn('SMTP authentication failed', err)
-        self.assertIn('sent 0/3', err)
+        self.assertIn('Nothing was sent', err)
+        self.assertNotIn('--resend', err)
+        self.assertEqual(list(self.dir.glob('assignments-*.json')), [])
 
     def test_partial_failure_lists_missing_givers_alphabetically(self):
         delivered = []

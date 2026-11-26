@@ -1,6 +1,7 @@
 """Web UI API, called directly and over HTTP. Email delivery is always mocked."""
 
 import json
+import smtplib
 import tempfile
 import threading
 import unittest
@@ -119,6 +120,14 @@ class ApiSendTest(ApiTestCase):
                 self.api.send(request_body(password='secret'))
         self.assertIn('Sent 1 of 3', str(raised.exception))
         self.assertIn('--resend', str(raised.exception))
+
+    def test_nothing_sent_says_to_try_again(self):
+        with mock.patch('smtplib.SMTP') as smtp_class:
+            smtp_class.return_value.login.side_effect = smtplib.SMTPServerDisconnected('Connection unexpectedly closed')
+            with self.assertRaises(SecretSantaError) as raised:
+                self.api.send(request_body(password='secret'))
+        self.assertIn('Nothing was sent', str(raised.exception))
+        self.assertNotIn('--resend', str(raised.exception))
 
 
 class HttpTest(unittest.TestCase):

@@ -80,11 +80,21 @@ def draw_and_send(
     on_sent: Callable[[int, int], None] = lambda sent, total: None,
     seed: int | None = None,
 ) -> Path:
-    """Draw, save the assignments, then send. Returns the assignments file; raises PartialSendError."""
+    """Draw, save the assignments, then send. Returns the assignments file.
+
+    Raises PartialSendError if some emails went out, or SecretSantaError if none did.
+    """
     assignments, emails = prepare(players, settings, template, seed)
     # Saved before connecting, so a send that fails halfway can be finished with --resend.
     assignments_file = save_draw(assignments, players, output_dir)
-    send(settings, emails, password, assignments_file, on_sent)
+    try:
+        send(settings, emails, password, assignments_file, on_sent)
+    except PartialSendError as error:
+        if error.sent:
+            raise
+        # Nobody got this draw, so it is not worth keeping: the next attempt makes a new one.
+        assignments_file.unlink()
+        raise SecretSantaError(f'Nothing was sent ({error.cause}). Nobody got an email; try again.') from error
     return assignments_file
 
 
